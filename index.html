@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>NoFridge Meal - แทร็คอาหาร & สรุปรายสัปดาห์</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased flex justify-center min-h-screen transition-colors duration-200">
+
+  <div class="w-full max-w-md bg-white dark:bg-slate-900 min-h-screen shadow-xl flex flex-col relative pb-24 transition-colors duration-200">
+    
+    <!-- Header -->
+    <header class="bg-emerald-600 dark:bg-emerald-800 text-white px-4 pt-6 pb-5 rounded-b-3xl shadow-md sticky top-0 z-10 transition-colors">
+      <div class="flex justify-between items-center gap-2">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">NoFridge Meal 🍳</h1>
+          <p class="text-emerald-100 text-[11px]" id="today-date"></p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <!-- ปุ่มสลับธีม -->
+          <button onclick="toggleTheme()" id="theme-toggle" class="bg-emerald-700/80 dark:bg-emerald-900/80 hover:bg-emerald-700 w-8 h-8 rounded-full border border-emerald-400/40 flex items-center justify-center text-sm transition" title="สลับธีมสว่าง/มืด">
+            🌙
+          </button>
+          <button onclick="openGoalModal()" class="bg-emerald-700/80 dark:bg-emerald-900/80 hover:bg-emerald-700 text-[11px] px-2.5 py-1.5 rounded-full border border-emerald-400/40 transition">
+            เป้าหมาย 🎯
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary: แคลอรี่ + งบ -->
+      <div class="grid grid-cols-2 gap-2.5 mt-3.5">
+        <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5">
+          <div class="flex justify-between text-[11px] text-emerald-50 mb-1">
+            <span>แคลอรี่</span>
+            <span id="cal-text" class="font-semibold">0 / 2000</span>
+          </div>
+          <div class="w-full bg-emerald-950/30 rounded-full h-1.5 overflow-hidden">
+            <div id="cal-bar" class="bg-amber-300 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5">
+          <div class="flex justify-between text-[11px] text-emerald-50 mb-1">
+            <span>ค่าอาหารวันนี้</span>
+            <span id="budget-text" class="font-semibold">0 / 200฿</span>
+          </div>
+          <div class="w-full bg-emerald-950/30 rounded-full h-1.5 overflow-hidden">
+            <div id="budget-bar" class="bg-rose-300 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Macro 3 ตัว -->
+      <div class="grid grid-cols-3 gap-2 mt-2.5">
+        <div class="bg-white/10 rounded-xl p-2 text-center">
+          <div class="text-[10px] text-emerald-100">โปรตีน</div>
+          <div id="pro-text" class="text-xs font-bold text-sky-200">0/120g</div>
+          <div class="w-full bg-emerald-950/30 rounded-full h-1 mt-1 overflow-hidden">
+            <div id="pro-bar" class="bg-sky-300 h-1 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white/10 rounded-xl p-2 text-center">
+          <div class="text-[10px] text-emerald-100">คาร์บ</div>
+          <div id="carb-text" class="text-xs font-bold text-amber-200">0/200g</div>
+          <div class="w-full bg-emerald-950/30 rounded-full h-1 mt-1 overflow-hidden">
+            <div id="carb-bar" class="bg-amber-300 h-1 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white/10 rounded-xl p-2 text-center">
+          <div class="text-[10px] text-emerald-100">ไขมัน</div>
+          <div id="fat-text" class="text-xs font-bold text-orange-200">0/60g</div>
+          <div class="w-full bg-emerald-950/30 rounded-full h-1 mt-1 overflow-hidden">
+            <div id="fat-bar" class="bg-orange-300 h-1 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 overflow-y-auto no-scrollbar">
+
+      <!-- TAB 1: บันทึกการกินวันนี้ -->
+      <section id="tab-meals" class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-base font-semibold">บันทึกการกินวันนี้</h2>
+          <button onclick="openAddMealModal()" class="text-xs bg-emerald-600 text-white px-3 py-1.5 rounded-xl font-medium shadow-sm active:scale-95 transition">
+            + เพิ่มมื้ออาหาร
+          </button>
+        </div>
+        <div id="meal-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 2: เมนูแนะนำ -->
+      <section id="tab-recipes" class="hidden space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">เมนูแนะนำ (สายไม่มีตู้เย็น)</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">ทำจบในมื้อเดียว ใช้อุปกรณ์น้อย กดส่งเข้าลิสต์ซื้อของได้เลย</p>
+        </div>
+        <div id="recipe-list" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: ลิสต์ซื้อของรายสัปดาห์ -->
+      <section id="tab-buy" class="hidden space-y-3.5">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-base font-semibold">ลิสต์ซื้อของรายสัปดาห์</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400" id="weekly-buy-summary">งบประมาณสัปดาห์นี้: 0฿</p>
+          </div>
+          <button onclick="openAddBuyModal()" class="text-xs bg-rose-500 text-white px-3 py-1.5 rounded-xl font-medium shadow-sm active:scale-95 transition">
+            + เพิ่มรายการ
+          </button>
+        </div>
+
+        <!-- Filter Pills -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="setBuyFilter('all')" id="filter-all" class="shrink-0 text-xs px-3 py-1 rounded-full bg-slate-800 dark:bg-emerald-600 text-white font-medium">ทั้งหมด</button>
+          <button onclick="setBuyFilter('dry')" id="filter-dry" class="shrink-0 text-xs px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">📦 ของแห้ง</button>
+          <button onclick="setBuyFilter('fresh')" id="filter-fresh" class="shrink-0 text-xs px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">🥩 ของสด</button>
+        </div>
+
+        <!-- ปุ่มล้างรายการที่ซื้อแล้วทั้งหมด -->
+        <button id="btn-clear-bought" onclick="clearBoughtItems()" class="hidden w-full bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-medium py-2 rounded-xl transition active:scale-[0.99]">
+          🧹 ล้างรายการที่ซื้อแล้วทั้งหมด (<span id="bought-count">0</span> รายการ)
+        </button>
+
+        <div id="buy-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 4: คลังของแห้งที่มี -->
+      <section id="tab-pantry" class="hidden space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 class="text-base font-semibold">คลังเสบียงของแห้ง</h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">เก็บนอกตู้เย็นได้ (ไข่, ข้าวสาร, เครื่องปรุง)</p>
+          </div>
+          <button onclick="openAddPantryModal()" class="text-xs bg-amber-500 text-white px-3 py-1.5 rounded-xl font-medium shadow-sm active:scale-95 transition">
+            + เพิ่มของแห้ง
+          </button>
+        </div>
+        <div id="pantry-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 5: สรุปรายสัปดาห์ (7 วันล่าสุด) -->
+      <section id="tab-stats" class="hidden space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">สรุป 7 วันล่าสุด</h2>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">ภาพรวมค่าอาหาร แคลอรี่ และโปรตีนรายสัปดาห์</p>
+        </div>
+
+        <!-- การ์ดตัวเลขรวม -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3 text-center">
+            <div class="text-[10px] text-emerald-700 dark:text-emerald-300">ค่าอาหารรวม</div>
+            <div id="stat-total-price" class="text-base font-bold text-emerald-700 dark:text-emerald-200 mt-0.5">0฿</div>
+          </div>
+          <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-3 text-center">
+            <div class="text-[10px] text-amber-700 dark:text-amber-300">เฉลี่ยแคล/วัน</div>
+            <div id="stat-avg-cal" class="text-base font-bold text-amber-700 dark:text-amber-200 mt-0.5">0</div>
+          </div>
+          <div class="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 rounded-2xl p-3 text-center">
+            <div class="text-[10px] text-sky-700 dark:text-sky-300">เฉลี่ยโปรตีน</div>
+            <div id="stat-avg-pro" class="text-base font-bold text-sky-700 dark:text-sky-200 mt-0.5">0g</div>
+          </div>
+        </div>
+
+        <!-- กราฟแท่งเปรียบเทียบ 7 วัน -->
+        <div class="bg-white dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 shadow-xs space-y-3">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-semibold">กราฟย้อนหลัง 7 วัน</span>
+            <div class="flex bg-slate-100 dark:bg-slate-900 rounded-lg p-0.5 text-[10px]">
+              <button onclick="setChartMode('price')" id="chart-btn-price" class="px-2 py-1 rounded-md bg-white dark:bg-slate-700 font-medium shadow-xs">ค่าอาหาร</button>
+              <button onclick="setChartMode('cal')" id="chart-btn-cal" class="px-2 py-1 rounded-md text-slate-500 dark:text-slate-400">แคลอรี่</button>
+            </div>
+          </div>
+          <div id="weekly-chart" class="flex items-end justify-between gap-1.5 h-36 pt-4 px-1"></div>
+        </div>
+
+        <!-- ตารางสรุปแต่ละวัน -->
+        <div id="weekly-table" class="space-y-2"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation (5 แท็บ) -->
+    <nav class="fixed bottom-0 w-full max-w-md bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex justify-around items-center py-2 px-1 z-20 transition-colors">
+      <button onclick="switchTab('meals')" id="nav-meals" class="flex flex-col items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-medium w-1/5">
+        <span class="text-lg">🍽️</span>
+        <span class="text-[10px]">กินวันนี้</span>
+      </button>
+      <button onclick="switchTab('recipes')" id="nav-recipes" class="flex flex-col items-center gap-0.5 text-slate-400 dark:text-slate-500 w-1/5">
+        <span class="text-lg">💡</span>
+        <span class="text-[10px]">เมนู</span>
+      </button>
+      <button onclick="switchTab('buy')" id="nav-buy" class="flex flex-col items-center gap-0.5 text-slate-400 dark:text-slate-500 w-1/5 relative">
+        <span class="text-lg">🛒</span>
+        <span class="text-[10px]">ซื้อของ</span>
+        <span id="buy-badge" class="hidden absolute top-0 right-3 bg-rose-500 text-white text-[9px] font-bold px-1.5 rounded-full">0</span>
+      </button>
+      <button onclick="switchTab('pantry')" id="nav-pantry" class="flex flex-col items-center gap-0.5 text-slate-400 dark:text-slate-500 w-1/5">
+        <span class="text-lg">📦</span>
+        <span class="text-[10px]">ของแห้ง</span>
+      </button>
+      <button onclick="switchTab('stats')" id="nav-stats" class="flex flex-col items-center gap-0.5 text-slate-400 dark:text-slate-500 w-1/5">
+        <span class="text-lg">📊</span>
+        <span class="text-[10px]">สรุป</span>
+      </button>
+    </nav>
+
+    <!-- Modal -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-30 flex items-end sm:items-center justify-center">
+      <div class="bg-white dark:bg-slate-800 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-2xl">
+        <div class="flex justify-between items-center border-b dark:border-slate-700 pb-2">
+          <h3 id="modal-title" class="font-semibold text-base">เพิ่มรายการ</h3>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg px-2">✕</button>
+        </div>
+        <div id="modal-body" class="space-y-3"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nofridge_meal_app_v3';
+    const THEME_KEY = 'nofridge_theme';
+    const todayStr = new Date().toISOString().split('T')[0];
+    let buyFilter = 'all';
+    let chartMode = 'price';
+
+    // ---------- Theme Handling ----------
+    function applyTheme(theme) {
+      const btn = document.getElementById('theme-toggle');
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+        btn.textContent = '☀️';
+      } else {
+        document.documentElement.classList.remove('dark');
+        btn.textContent = '🌙';
+      }
+    }
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const nextTheme = isDark ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, nextTheme);
+      applyTheme(nextTheme);
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+
+    // ---------- Data ----------
+    const RECOMMENDED_RECIPES = [
+      { id: 'r1', name: 'อกไก่ต้ม + ไข่ต้ม 2 ฟอง + ข้าวสวย', desc: 'ใช้หม้อต้มใบเดียว จบในมื้อเดียว โปรตีนเน้นๆ', buyNote: 'อกไก่สด 200g', type: 'fresh', cal: 650, pro: 77, carb: 48, fat: 14, price: 45 },
+      { id: 'r2', name: 'ต้มจืดหมูสับผักกาดขาว + ข้าวสวย', desc: 'คล่องคอ ซื้อหมูสับขีดเดียวกับผักถุงเล็กกินหมดมื้อ', buyNote: 'หมูสับ 150g + ผักกาดขาว', type: 'fresh', cal: 520, pro: 32, carb: 45, fat: 22, price: 50 },
+      { id: 'r3', name: 'ยำปลากระป๋อง + ไข่ต้ม + ข้าว', desc: 'ใช้ของแห้งล้วนๆ เก็บได้ทั้งสัปดาห์', buyNote: 'ปลากระป๋อง 1 กระป๋อง', type: 'dry', cal: 480, pro: 28, carb: 42, fat: 18, price: 35 },
+      { id: 'r4', name: 'สุกี้น้ำอกไก่/หมูสับ + ไข่', desc: 'เติมน้ำจิ้มสุกี้ ต้มรวมกันในหม้อเดียวอิ่มจุก', buyNote: 'เนื้อสัตว์ 150g + ผัก', type: 'fresh', cal: 490, pro: 40, carb: 35, fat: 16, price: 55 },
+      { id: 'r5', name: 'นมกล่อง UHT + กล้วยหอม / ไข่ต้ม', desc: 'มื้อรองท้องเร่งด่วน ไม่ต้องตั้งหม้อ', buyNote: 'นม UHT + กล้วยหอม', type: 'dry', cal: 380, pro: 20, carb: 45, fat: 12, price: 30 }
+    ];
+
+    const defaultData = {
+      goals: { cal: 2000, pro: 120, carb: 200, fat: 60, budget: 200 },
+      meals: [
+        { id: 1, date: todayStr, name: 'ไข่ต้ม 2 ฟอง + นม UHT', cal: 300, pro: 20, carb: 18, fat: 14, price: 25 }
+      ],
+      weeklyBuy: [
+        { id: 101, name: 'ไข่ไก่ (1 แผงเล็ก 10 ฟอง)', type: 'dry', note: 'เก็บนอกตู้เย็นได้ ~1-2 สัปดาห์', qty: 1, unit: 'แผง', cal: 0, pro: 0, carb: 0, fat: 0, price: 45, bought: false },
+        { id: 102, name: 'นมกล่อง UHT (1 แพ็ก)', type: 'dry', note: 'ดื่มเช้า-เย็น', qty: 1, unit: 'แพ็ก', cal: 0, pro: 0, carb: 0, fat: 0, price: 65, bought: false },
+        { id: 103, name: 'อกไก่สด (200g/รอบ)', type: 'fresh', note: 'ทยอยซื้อวันที่จะต้มกิน', qty: 1, unit: 'ถุง', cal: 330, pro: 62, carb: 0, fat: 7, price: 30, bought: false }
+      ],
+      pantry: [
+        { id: 201, name: 'ข้าวหอมมะลิ', qty: 1, unit: 'ถุง' },
+        { id: 202, name: 'ไข่ไก่สด', qty: 8, unit: 'ฟอง' },
+        { id: 203, name: 'ปลากระป๋อง', qty: 2, unit: 'กระป๋อง' },
+        { id: 204, name: 'นมกล่อง UHT', qty: 4, unit: 'กล่อง' }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    document.getElementById('today-date').textContent = new Date().toLocaleDateString('th-TH', {
+      weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
+    });
+
+    function switchTab(tab) {
+      ['meals', 'recipes', 'buy', 'pantry', 'stats'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          nav.classList.add('text-emerald-600', 'dark:text-emerald-400', 'font-medium');
+          nav.classList.remove('text-slate-400', 'dark:text-slate-500');
+        } else {
+          nav.classList.remove('text-emerald-600', 'dark:text-emerald-400', 'font-medium');
+          nav.classList.add('text-slate-400', 'dark:text-slate-500');
+        }
+      });
+    }
+
+    function setBuyFilter(f) {
+      buyFilter = f;
+      ['all', 'dry', 'fresh'].forEach(k => {
+        const el = document.getElementById(`filter-${k}`);
+        if (k === f) {
+          el.className = 'shrink-0 text-xs px-3 py-1 rounded-full bg-slate-800 dark:bg-emerald-600 text-white font-medium';
+        } else {
+          el.className = 'shrink-0 text-xs px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        }
+      });
+      renderWeeklyBuy();
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      const pBtn = document.getElementById('chart-btn-price');
+      const cBtn = document.getElementById('chart-btn-cal');
+      if (mode === 'price') {
+        pBtn.className = 'px-2 py-1 rounded-md bg-white dark:bg-slate-700 font-medium shadow-xs';
+        cBtn.className = 'px-2 py-1 rounded-md text-slate-500 dark:text-slate-400';
+      } else {
+        cBtn.className = 'px-2 py-1 rounded-md bg-white dark:bg-slate-700 font-medium shadow-xs';
+        pBtn.className = 'px-2 py-1 rounded-md text-slate-500 dark:text-slate-400';
+      }
+      renderStats();
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderMeals();
+      renderRecipes();
+      renderWeeklyBuy();
+      renderPantry();
+      renderStats();
+    }
+
+    function renderSummary() {
+      const todayMeals = state.meals.filter(m => m.date === todayStr);
+      const tCal = todayMeals.reduce((s, m) => s + (Number(m.cal) || 0), 0);
+      const tPro = todayMeals.reduce((s, m) => s + (Number(m.pro) || 0), 0);
+      const tCarb = todayMeals.reduce((s, m) => s + (Number(m.carb) || 0), 0);
+      const tFat = todayMeals.reduce((s, m) => s + (Number(m.fat) || 0), 0);
+      const tPrice = todayMeals.reduce((s, m) => s + (Number(m.price) || 0), 0);
+
+      document.getElementById('cal-text').textContent = `${tCal} / ${state.goals.cal}`;
+      document.getElementById('budget-text').textContent = `${tPrice} / ${state.goals.budget}฿`;
+      document.getElementById('pro-text').textContent = `${tPro}/${state.goals.pro}g`;
+      document.getElementById('carb-text').textContent = `${tCarb}/${state.goals.carb}g`;
+      document.getElementById('fat-text').textContent = `${tFat}/${state.goals.fat}g`;
+
+      document.getElementById('cal-bar').style.width = `${Math.min(100, (tCal / state.goals.cal) * 100)}%`;
+      document.getElementById('budget-bar').style.width = `${Math.min(100, (tPrice / state.goals.budget) * 100)}%`;
+      document.getElementById('pro-bar').style.width = `${Math.min(100, (tPro / state.goals.pro) * 100)}%`;
+      document.getElementById('carb-bar').style.width = `${Math.min(100, (tCarb / state.goals.carb) * 100)}%`;
+      document.getElementById('fat-bar').style.width = `${Math.min(100, (tFat / state.goals.fat) * 100)}%`;
+
+      const unboughtCount = state.weeklyBuy.filter(i => !i.bought).length;
+      const badge = document.getElementById('buy-badge');
+      badge.textContent = unboughtCount;
+      badge.classList.toggle('hidden', unboughtCount === 0);
+    }
+
+    function renderMeals() {
+      const container = document.getElementById('meal-list');
+      const todayMeals = state.meals.filter(m => m.date === todayStr);
+      if (todayMeals.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 dark:text-slate-500 text-sm bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">ยังไม่ได้บันทึกมื้ออาหารวันนี้</div>`;
+        return;
+      }
+      container.innerHTML = todayMeals.map(m => `
+        <div class="bg-white dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70 rounded-2xl p-3.5 shadow-xs flex justify-between items-center gap-2">
+          <div>
+            <div class="font-medium text-sm">${m.name}</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap gap-x-2">
+              <span class="text-emerald-700 dark:text-emerald-400 font-semibold">${m.price || 0}฿</span>
+              <span class="text-amber-600 dark:text-amber-400">${m.cal} kcal</span>
+              <span class="text-sky-600 dark:text-sky-400">P ${m.pro}g</span>
+              <span class="text-yellow-600 dark:text-yellow-400">C ${m.carb || 0}g</span>
+              <span class="text-orange-600 dark:text-orange-400">F ${m.fat || 0}g</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button onclick="openEditMealModal(${m.id})" class="text-slate-400 hover:text-amber-500 p-1.5 text-sm">✏️</button>
+            <button onclick="deleteMeal(${m.id})" class="text-slate-300 dark:text-slate-600 hover:text-rose-500 p-1.5 text-sm">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderRecipes() {
+      const container = document.getElementById('recipe-list');
+      container.innerHTML = RECOMMENDED_RECIPES.map(r => `
+        <div class="bg-white dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70 rounded-2xl p-3.5 shadow-xs space-y-2">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <div class="font-semibold text-sm">${r.name}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">${r.desc}</div>
+            </div>
+            <span class="shrink-0 bg-emerald-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold px-2 py-0.5 rounded-lg">~${r.price}฿</span>
+          </div>
+          <div class="flex flex-wrap gap-2 text-[10px] font-medium">
+            <span class="bg-amber-50 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-md">${r.cal} kcal</span>
+            <span class="bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 px-2 py-0.5 rounded-md">P ${r.pro}g</span>
+            <span class="bg-yellow-50 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 px-2 py-0.5 rounded-md">C ${r.carb}g</span>
+            <span class="bg-orange-50 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-md">F ${r.fat}g</span>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="sendRecipeToBuy('${r.id}')" class="flex-1 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs py-1.5 rounded-xl font-medium active:scale-95 transition">
+              🛒 ส่งไปลิสต์
+            </button>
+            <button onclick="eatRecipeNow('${r.id}')" class="flex-1 bg-emerald-600 text-white text-xs py-1.5 rounded-xl font-medium active:scale-95 transition">
+              🍽️ กินเลย
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function sendRecipeToBuy(id) {
+      const r = RECOMMENDED_RECIPES.find(x => x.id === id);
+      if (!r) return;
+      state.weeklyBuy.unshift({
+        id: Date.now(), name: r.buyNote || r.name, type: r.type || 'fresh',
+        note: 'จากเมนู: ' + r.name, qty: 1, unit: 'ชุด',
+        cal: r.cal, pro: r.pro, carb: r.carb, fat: r.fat, price: r.price, bought: false
+      });
+      saveState();
+      switchTab('buy');
+    }
+
+    function eatRecipeNow(id) {
+      const r = RECOMMENDED_RECIPES.find(x => x.id === id);
+      if (!r) return;
+      state.meals.unshift({
+        id: Date.now(), date: todayStr, name: r.name,
+        cal: r.cal, pro: r.pro, carb: r.carb, fat: r.fat, price: r.price
+      });
+      saveState();
+      switchTab('meals');
+    }
+
+    function renderWeeklyBuy() {
+      const totalWeeklyPrice = state.weeklyBuy.reduce((s, i) => s + (Number(i.price) || 0), 0);
+      document.getElementById('weekly-buy-summary').textContent = `งบประมาณสัปดาห์นี้: ${totalWeeklyPrice}฿`;
+
+      const boughtCount = state.weeklyBuy.filter(i => i.bought).length;
+      const clearBtn = document.getElementById('btn-clear-bought');
+      document.getElementById('bought-count').textContent = boughtCount;
+      clearBtn.classList.toggle('hidden', boughtCount === 0);
+
+      const container = document.getElementById('buy-list');
+      const filtered = buyFilter === 'all' ? state.weeklyBuy : state.weeklyBuy.filter(i => i.type === buyFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 dark:text-slate-500 text-sm bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">ไม่มีรายการในหมวดนี้</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="bg-white dark:bg-slate-800/70 border ${item.bought ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-slate-100 dark:border-slate-700/70'} rounded-2xl p-3.5 shadow-xs flex justify-between items-center gap-2">
+          <div class="flex items-start gap-3 flex-1" onclick="toggleBuy(${item.id})">
+            <input type="checkbox" ${item.bought ? 'checked' : ''} class="mt-1 w-4 h-4 accent-emerald-600 rounded" />
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-medium text-sm ${item.bought ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${item.name}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded-md font-medium ${item.type === 'dry' ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300' : 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'}">
+                  ${item.type === 'dry' ? 'ของแห้ง' : 'ของสด'}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                ${item.price ? item.price + '฿ • ' : ''}${item.note || ''}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${item.bought && item.type === 'dry' ? `<button onclick="moveBuyToPantry(${item.id})" class="text-[10px] bg-amber-500 text-white px-2 py-1 rounded-lg font-medium mr-1">เข้าคลัง</button>` : ''}
+            ${item.bought && item.type === 'fresh' ? `<button onclick="moveBuyToMeal(${item.id})" class="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded-lg font-medium mr-1">กินแล้ว</button>` : ''}
+            <button onclick="openEditBuyModal(${item.id})" class="text-slate-400 hover:text-amber-500 p-1 text-sm">✏️</button>
+            <button onclick="deleteBuy(${item.id})" class="text-slate-300 dark:text-slate-600 hover:text-rose-500 p-1 text-sm">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function clearBoughtItems() {
+      const boughtCount = state.weeklyBuy.filter(i => i.bought).length;
+      if (boughtCount === 0) return;
+      if (confirm(`ยืนยันลบรายการที่ซื้อแล้วทั้งหมด ${boughtCount} รายการ?`)) {
+        state.weeklyBuy = state.weeklyBuy.filter(i => !i.bought);
+        saveState();
+      }
+    }
+
+    function renderPantry() {
+      const container = document.getElementById('pantry-list');
+      if (state.pantry.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400 dark:text-slate-500 text-sm bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">คลังของแห้งว่างเปล่า</div>`;
+        return;
+      }
+      container.innerHTML = state.pantry.map(item => `
+        <div class="bg-white dark:bg-slate-800/70 border ${item.qty <= 1 ? 'border-amber-300 dark:border-amber-700 bg-amber-50/30 dark:bg-amber-950/20' : 'border-slate-100 dark:border-slate-700/70'} rounded-2xl p-3.5 shadow-xs flex justify-between items-center gap-2">
+          <div class="flex-1">
+            <div class="font-medium text-sm">${item.name}</div>
+            ${item.qty <= 1 ? `<div class="text-[10px] text-amber-600 dark:text-amber-400 font-medium">⚠️ ใกล้หมดแล้ว</div>` : `<div class="text-[11px] text-slate-400">หน่วย: ${item.unit}</div>`}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="updatePantryQty(${item.id}, -1)" class="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-700 font-bold text-slate-600 dark:text-slate-200">-</button>
+            <span class="w-5 text-center text-sm font-semibold">${item.qty}</span>
+            <button onclick="updatePantryQty(${item.id}, 1)" class="w-7 h-7 rounded-full bg-amber-100 dark:bg-amber-900/60 font-bold text-amber-700 dark:text-amber-300">+</button>
+            <button onclick="openEditPantryModal(${item.id})" class="text-slate-400 hover:text-amber-500 p-1 text-sm ml-0.5">✏️</button>
+            <button onclick="deletePantry(${item.id})" class="text-slate-300 dark:text-slate-600 hover:text-rose-500 p-1 text-sm">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- Weekly Stats (7 วันล่าสุด) ----------
+    function renderStats() {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().split('T')[0];
+        const dayMeals = state.meals.filter(m => m.date === dateStr);
+        days.push({
+          dateStr,
+          shortDay: d.toLocaleDateString('th-TH', { weekday: 'short' }),
+          labelDate: d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }),
+          price: dayMeals.reduce((s, m) => s + (Number(m.price) || 0), 0),
+          cal: dayMeals.reduce((s, m) => s + (Number(m.cal) || 0), 0),
+          pro: dayMeals.reduce((s, m) => s + (Number(m.pro) || 0), 0),
+          count: dayMeals.length
+        });
+      }
+
+      const totalPrice = days.reduce((s, d) => s + d.price, 0);
+      const activeDays = days.filter(d => d.count > 0).length || 1;
+      const avgCal = Math.round(days.reduce((s, d) => s + d.cal, 0) / activeDays);
+      const avgPro = Math.round(days.reduce((s, d) => s + d.pro, 0) / activeDays);
+
+      document.getElementById('stat-total-price').textContent = `${totalPrice}฿`;
+      document.getElementById('stat-avg-cal').textContent = `${avgCal}`;
+      document.getElementById('stat-avg-pro').textContent = `${avgPro}g`;
+
+      // Bar Chart
+      const maxVal = Math.max(
+        chartMode === 'price' ? state.goals.budget : state.goals.cal,
+        ...days.map(d => d[chartMode]),
+        1
+      );
+      const barColor = chartMode === 'price' ? 'bg-emerald-500' : 'bg-amber-400';
+
+      document.getElementById('weekly-chart').innerHTML = days.map(d => {
+        const val = d[chartMode];
+        const pct = Math.max(4, Math.round((val / maxVal) * 100));
+        const isToday = d.dateStr === todayStr;
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <span class="text-[9px] font-medium text-slate-500 dark:text-slate-400">${val > 0 ? val : ''}</span>
+            <div class="w-full max-w-[28px] bg-slate-100 dark:bg-slate-700 rounded-t-lg overflow-hidden flex items-end" style="height: 85%;">
+              <div class="w-full ${val > 0 ? barColor : 'bg-slate-200 dark:bg-slate-600'} rounded-t-lg transition-all duration-300" style="height: ${val > 0 ? pct : 4}%"></div>
+            </div>
+            <span class="text-[10px] ${isToday ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${d.shortDay}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Daily List Table
+      document.getElementById('weekly-table').innerHTML = [...days].reverse().map(d => `
+        <div class="bg-white dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70 rounded-xl px-3.5 py-2.5 flex justify-between items-center text-xs">
+          <div>
+            <span class="font-medium ${d.dateStr === todayStr ? 'text-emerald-600 dark:text-emerald-400' : ''}">${d.shortDay} ${d.labelDate}</span>
+            ${d.dateStr === todayStr ? '<span class="ml-1 text-[9px] bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.5 rounded-full">วันนี้</span>' : ''}
+          </div>
+          <div class="flex gap-3 text-[11px]">
+            <span class="text-emerald-600 dark:text-emerald-400 font-semibold">${d.price}฿</span>
+            <span class="text-amber-600 dark:text-amber-400">${d.cal} kcal</span>
+            <span class="text-sky-600 dark:text-sky-400">P ${d.pro}g</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Actions
+    function deleteMeal(id) { state.meals = state.meals.filter(m => m.id !== id); saveState(); }
+    function toggleBuy(id) { const item = state.weeklyBuy.find(i => i.id === id); if (item) item.bought = !item.bought; saveState(); }
+    function moveBuyToMeal(id) {
+      const item = state.weeklyBuy.find(i => i.id === id);
+      if (!item) return;
+      state.meals.unshift({
+        id: Date.now(), date: todayStr, name: item.name,
+        cal: Number(item.cal) || 0, pro: Number(item.pro) || 0,
+        carb: Number(item.carb) || 0, fat: Number(item.fat) || 0, price: Number(item.price) || 0
+      });
+      state.weeklyBuy = state.weeklyBuy.filter(i => i.id !== id);
+      saveState(); switchTab('meals');
+    }
+    function moveBuyToPantry(id) {
+      const item = state.weeklyBuy.find(i => i.id === id);
+      if (!item) return;
+      state.pantry.unshift({
+        id: Date.now(), name: item.name, qty: Number(item.qty) || 1, unit: item.unit || 'ชิ้น'
+      });
+      state.weeklyBuy = state.weeklyBuy.filter(i => i.id !== id);
+      saveState(); switchTab('pantry');
+    }
+    function deleteBuy(id) { state.weeklyBuy = state.weeklyBuy.filter(i => i.id !== id); saveState(); }
+    function updatePantryQty(id, d) { const item = state.pantry.find(i => i.id === id); if (item) { item.qty = Math.max(0, item.qty + d); saveState(); } }
+    function deletePantry(id) { state.pantry = state.pantry.filter(i => i.id !== id); saveState(); }
+
+    // Modals
+    const inputClass = "w-full border dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl px-3 py-2 text-sm outline-emerald-500";
+    const overlay = document.getElementById('modal-overlay');
+    function openModal(title, html) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      overlay.classList.remove('hidden');
+    }
+    function closeModal() { overlay.classList.add('hidden'); }
+
+    function openAddMealModal() {
+      openModal('เพิ่มมื้ออาหารที่กิน', `
+        <input id="m-name" type="text" placeholder="ชื่อเมนู" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="m-price" type="number" placeholder="ราคา (บาท)" class="${inputClass}" />
+          <input id="m-cal" type="number" placeholder="แคลอรี่ (kcal)" class="${inputClass}" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="m-pro" type="number" placeholder="โปรตีน (g)" class="${inputClass}" />
+          <input id="m-carb" type="number" placeholder="คาร์บ (g)" class="${inputClass}" />
+          <input id="m-fat" type="number" placeholder="ไขมัน (g)" class="${inputClass}" />
+        </div>
+        <button onclick="submitMeal()" class="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-medium text-sm">บันทึกมื้ออาหาร</button>
+      `);
+    }
+    function submitMeal() {
+      const name = document.getElementById('m-name').value.trim();
+      if (!name) return;
+      state.meals.unshift({
+        id: Date.now(), date: todayStr, name,
+        price: Number(document.getElementById('m-price').value) || 0,
+        cal: Number(document.getElementById('m-cal').value) || 0,
+        pro: Number(document.getElementById('m-pro').value) || 0,
+        carb: Number(document.getElementById('m-carb').value) || 0,
+        fat: Number(document.getElementById('m-fat').value) || 0
+      });
+      saveState(); closeModal();
+    }
+    function openEditMealModal(id) {
+      const m = state.meals.find(x => x.id === id);
+      if (!m) return;
+      openModal('แก้ไขมื้ออาหาร', `
+        <input id="m-name" type="text" value="${m.name.replace(/"/g, '&quot;')}" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="m-price" type="number" value="${m.price || 0}" class="${inputClass}" />
+          <input id="m-cal" type="number" value="${m.cal || 0}" class="${inputClass}" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="m-pro" type="number" value="${m.pro || 0}" class="${inputClass}" />
+          <input id="m-carb" type="number" value="${m.carb || 0}" class="${inputClass}" />
+          <input id="m-fat" type="number" value="${m.fat || 0}" class="${inputClass}" />
+        </div>
+        <button onclick="saveEditMeal(${id})" class="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-medium text-sm">บันทึกการแก้ไข</button>
+      `);
+    }
+    function saveEditMeal(id) {
+      const m = state.meals.find(x => x.id === id);
+      const name = document.getElementById('m-name').value.trim();
+      if (!m || !name) return;
+      m.name = name;
+      m.price = Number(document.getElementById('m-price').value) || 0;
+      m.cal = Number(document.getElementById('m-cal').value) || 0;
+      m.pro = Number(document.getElementById('m-pro').value) || 0;
+      m.carb = Number(document.getElementById('m-carb').value) || 0;
+      m.fat = Number(document.getElementById('m-fat').value) || 0;
+      saveState(); closeModal();
+    }
+
+    function openAddBuyModal() {
+      openModal('เพิ่มรายการซื้อรายสัปดาห์', `
+        <input id="b-name" type="text" placeholder="ชื่อรายการ" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="b-type" class="${inputClass}">
+            <option value="dry">📦 ของแห้ง</option>
+            <option value="fresh">🥩 ของสด</option>
+          </select>
+          <input id="b-price" type="number" placeholder="ราคา (บาท)" class="${inputClass}" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="b-qty" type="number" value="1" placeholder="จำนวน" class="${inputClass}" />
+          <input id="b-unit" type="text" placeholder="หน่วย" class="${inputClass}" />
+        </div>
+        <input id="b-note" type="text" placeholder="หมายเหตุ" class="${inputClass}" />
+        <button onclick="submitBuy()" class="w-full bg-rose-500 text-white py-2.5 rounded-xl font-medium text-sm">เพิ่มลงลิสต์รายสัปดาห์</button>
+      `);
+    }
+    function submitBuy() {
+      const name = document.getElementById('b-name').value.trim();
+      if (!name) return;
+      state.weeklyBuy.unshift({
+        id: Date.now(), name,
+        type: document.getElementById('b-type').value,
+        price: Number(document.getElementById('b-price').value) || 0,
+        qty: Number(document.getElementById('b-qty').value) || 1,
+        unit: document.getElementById('b-unit').value.trim() || 'ชิ้น',
+        note: document.getElementById('b-note').value.trim(),
+        cal: 0, pro: 0, carb: 0, fat: 0, bought: false
+      });
+      saveState(); closeModal();
+    }
+    function openEditBuyModal(id) {
+      const item = state.weeklyBuy.find(x => x.id === id);
+      if (!item) return;
+      openModal('แก้ไขรายการซื้อรายสัปดาห์', `
+        <input id="b-name" type="text" value="${item.name.replace(/"/g, '&quot;')}" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <select id="b-type" class="${inputClass}">
+            <option value="dry" ${item.type === 'dry' ? 'selected' : ''}>📦 ของแห้ง</option>
+            <option value="fresh" ${item.type === 'fresh' ? 'selected' : ''}>🥩 ของสด</option>
+          </select>
+          <input id="b-price" type="number" value="${item.price || 0}" class="${inputClass}" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="b-qty" type="number" value="${item.qty || 1}" class="${inputClass}" />
+          <input id="b-unit" type="text" value="${(item.unit || '').replace(/"/g, '&quot;')}" class="${inputClass}" />
+        </div>
+        <input id="b-note" type="text" value="${(item.note || '').replace(/"/g, '&quot;')}" class="${inputClass}" />
+        <button onclick="saveEditBuy(${id})" class="w-full bg-rose-500 text-white py-2.5 rounded-xl font-medium text-sm">บันทึกการแก้ไข</button>
+      `);
+    }
+    function saveEditBuy(id) {
+      const item = state.weeklyBuy.find(x => x.id === id);
+      const name = document.getElementById('b-name').value.trim();
+      if (!item || !name) return;
+      item.name = name;
+      item.type = document.getElementById('b-type').value;
+      item.price = Number(document.getElementById('b-price').value) || 0;
+      item.qty = Number(document.getElementById('b-qty').value) || 1;
+      item.unit = document.getElementById('b-unit').value.trim() || 'ชิ้น';
+      item.note = document.getElementById('b-note').value.trim();
+      saveState(); closeModal();
+    }
+
+    function openAddPantryModal() {
+      openModal('เพิ่มของแห้งในห้อง', `
+        <input id="p-name" type="text" placeholder="ชื่อของแห้ง" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="p-qty" type="number" value="1" placeholder="จำนวน" class="${inputClass}" />
+          <input id="p-unit" type="text" placeholder="หน่วย" class="${inputClass}" />
+        </div>
+        <button onclick="submitPantry()" class="w-full bg-amber-500 text-white py-2.5 rounded-xl font-medium text-sm">เพิ่มเข้าคลังของแห้ง</button>
+      `);
+    }
+    function submitPantry() {
+      const name = document.getElementById('p-name').value.trim();
+      if (!name) return;
+      state.pantry.unshift({
+        id: Date.now(), name,
+        qty: Number(document.getElementById('p-qty').value) || 1,
+        unit: document.getElementById('p-unit').value.trim() || 'ชิ้น'
+      });
+      saveState(); closeModal();
+    }
+    function openEditPantryModal(id) {
+      const item = state.pantry.find(x => x.id === id);
+      if (!item) return;
+      openModal('แก้ไขของแห้งในห้อง', `
+        <input id="p-name" type="text" value="${item.name.replace(/"/g, '&quot;')}" class="${inputClass}" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="p-qty" type="number" value="${item.qty}" class="${inputClass}" />
+          <input id="p-unit" type="text" value="${(item.unit || '').replace(/"/g, '&quot;')}" class="${inputClass}" />
+        </div>
+        <button onclick="saveEditPantry(${id})" class="w-full bg-amber-500 text-white py-2.5 rounded-xl font-medium text-sm">บันทึกการแก้ไข</button>
+      `);
+    }
+    function saveEditPantry(id) {
+      const item = state.pantry.find(x => x.id === id);
+      const name = document.getElementById('p-name').value.trim();
+      if (!item || !name) return;
+      item.name = name;
+      item.qty = Math.max(0, Number(document.getElementById('p-qty').value) || 0);
+      item.unit = document.getElementById('p-unit').value.trim() || 'ชิ้น';
+      saveState(); closeModal();
+    }
+
+    function openGoalModal() {
+      openModal('ตั้งเป้าหมายต่อวัน & งบอาหาร', `
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">แคลอรี่ (kcal)</label>
+            <input id="g-cal" type="number" value="${state.goals.cal}" class="${inputClass}" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">งบอาหาร (บาท/วัน)</label>
+            <input id="g-budget" type="number" value="${state.goals.budget}" class="${inputClass}" />
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">โปรตีน (g)</label>
+            <input id="g-pro" type="number" value="${state.goals.pro}" class="${inputClass}" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">คาร์บ (g)</label>
+            <input id="g-carb" type="number" value="${state.goals.carb}" class="${inputClass}" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-500 dark:text-slate-400">ไขมัน (g)</label>
+            <input id="g-fat" type="number" value="${state.goals.fat}" class="${inputClass}" />
+          </div>
+        </div>
+        <button onclick="submitGoals()" class="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-medium text-sm">บันทึกเป้าหมาย</button>
+      `);
+    }
+    function submitGoals() {
+      state.goals.cal = Number(document.getElementById('g-cal').value) || 2000;
+      state.goals.budget = Number(document.getElementById('g-budget').value) || 200;
+      state.goals.pro = Number(document.getElementById('g-pro').value) || 120;
+      state.goals.carb = Number(document.getElementById('g-carb').value) || 200;
+      state.goals.fat = Number(document.getElementById('g-fat').value) || 60;
+      saveState(); closeModal();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
